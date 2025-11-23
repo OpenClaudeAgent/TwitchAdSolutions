@@ -26,8 +26,8 @@ twitch-videoad.js text/javascript
         scope.PlayerReloadMinimalRequestsTime = 1500;
         scope.PlayerReloadMinimalRequestsPlayerIndex = 0;//embed
         scope.HasTriggeredPlayerReload = false;
-        scope.StreamInfos = [];
-        scope.StreamInfosByUrl = [];
+        scope.StreamInfos = new Map();
+        scope.StreamInfosByUrl = new Map();
         scope.GQLDeviceID = null;
         scope.ClientVersion = null;
         scope.ClientSession = null;
@@ -43,7 +43,16 @@ twitch-videoad.js text/javascript
         scope.V2API = false;
         scope.IsAdStrippingEnabled = true;
         scope.AdSegmentCache = new Map();
+        scope.LastAdSegmentCacheCleanup = 0;
+        scope.AdSegmentCacheCleanupInterval = 60000; // Only cleanup once per minute
         scope.AllSegmentsAreAdSegments = false;
+        // Pre-compiled regex patterns for performance
+        scope.RegexServerTimeV1 = /SERVER-TIME="([0-9.]+)"/;
+        scope.RegexServerTimeV2 = /#EXT-X-SESSION-DATA:DATA-ID="SERVER-TIME",VALUE="([^"]+)"/;
+        scope.RegexAdUrls = /(X-TV-TWITCH-AD-(?:URL|CLICK-TRACKING-URL)=")(?:[^"]*)(")/g; // Combined ad URL regex
+        scope.RegexStreamInf = /#EXT-X-STREAM-INF/;
+        scope.RegexPrefetch = /#EXT-X-TWITCH-PREFETCH:/;
+        scope.LastPostedAdBlockState = null;// Track last posted banner state to avoid redundant messages
     }
     let isActivelyStrippingAds = false;
     let localStorageHookFailed = false;
