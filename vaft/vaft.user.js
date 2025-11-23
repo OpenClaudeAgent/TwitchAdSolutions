@@ -54,6 +54,8 @@
         scope.V2API = false;
         scope.IsAdStrippingEnabled = true;
         scope.AdSegmentCache = new Map();
+        scope.LastAdSegmentCacheCleanup = 0;
+        scope.AdSegmentCacheCleanupInterval = 60000; // Only cleanup once per minute
         scope.AllSegmentsAreAdSegments = false;
         // Pre-compiled regex patterns for performance
         scope.RegexServerTimeV1 = /SERVER-TIME="([0-9.]+)"/;
@@ -430,11 +432,19 @@
             streamInfo.NumStrippedAdSegments = 0;
         }
         streamInfo.IsStrippingAdSegments = hasStrippedAdSegments;
-        AdSegmentCache.forEach((key, value, map) => {
-            if (value < Date.now() - 120000) {
-                map.delete(key);
+
+        // Periodic cache cleanup (once per minute instead of every call)
+        const now = Date.now();
+        if (now - LastAdSegmentCacheCleanup > AdSegmentCacheCleanupInterval) {
+            const cacheExpireTime = 120000; // 2 minutes
+            for (const [url, timestamp] of AdSegmentCache) {
+                if (now - timestamp > cacheExpireTime) {
+                    AdSegmentCache.delete(url);
+                }
             }
-        });
+            LastAdSegmentCacheCleanup = now;
+        }
+
         return lines.join('\n');
     }
     function getStreamUrlForResolution(encodingsM3u8, resolutionInfo) {
