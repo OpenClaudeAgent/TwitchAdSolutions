@@ -406,6 +406,12 @@
             line = line
                 .replaceAll(RegexAdUrl, `$1${newAdUrl}$2`)
                 .replaceAll(RegexAdTrackingUrl, `$1${newAdUrl}$2`);
+
+            // No low latency during ads (will be set below if needed)
+            if (RegexPrefetch.test(line)) {
+                lines[i] = '';
+            }
+
             if (i < lines.length - 1 && line.startsWith('#EXTINF') && (!line.includes(',live') || stripAllSegments || AllSegmentsAreAdSegments)) {
                 const segmentUrl = lines[i + 1];
                 if (!AdSegmentCache.has(segmentUrl)) {
@@ -417,15 +423,10 @@
             if (line.includes(AdSignifier)) {
                 hasStrippedAdSegments = true;
             }
+
+            lines[i] = line;
         }
-        if (hasStrippedAdSegments) {
-            for (let i = 0; i < lines.length; i++) {
-                // No low latency during ads (otherwise it's possible for the player to prefetch and display ad segments)
-                if (RegexPrefetch.test(lines[i])) {
-                    lines[i] = '';
-                }
-            }
-        } else {
+        if (!hasStrippedAdSegments) {
             streamInfo.NumStrippedAdSegments = 0;
         }
         streamInfo.IsStrippingAdSegments = hasStrippedAdSegments;
