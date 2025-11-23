@@ -312,6 +312,7 @@
                                         Urls: [],// xxx.m3u8 -> { Resolution: "284x160", FrameRate: 30.0 }
                                         ResolutionList: [],
                                         BackupEncodingsM3U8Cache: [],
+                                        BackupResolutionCache: {},// Cache parsed resolutions for backup encodings
                                         ActiveBackupPlayerType: null,
                                         IsMidroll: false,
                                         IsStrippingAdSegments: false,
@@ -563,7 +564,16 @@
                     }
                     if (encodingsM3u8) {
                         try {
-                            const streamM3u8Url = getStreamUrlForResolution(encodingsM3u8, currentResolution);
+                            // Use cached parsed resolution or parse and cache it
+                            let streamM3u8Url;
+                            if (streamInfo.BackupResolutionCache[playerType]) {
+                                streamM3u8Url = streamInfo.BackupResolutionCache[playerType];
+                            } else {
+                                streamM3u8Url = getStreamUrlForResolution(encodingsM3u8, currentResolution);
+                                if (streamM3u8Url) {
+                                    streamInfo.BackupResolutionCache[playerType] = streamM3u8Url;
+                                }
+                            }
                             const streamM3u8Response = await realFetch(streamM3u8Url);
                             if (streamM3u8Response.status == 200) {
                                 const m3u8Text = await streamM3u8Response.text();
