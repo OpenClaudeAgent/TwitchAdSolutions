@@ -39,6 +39,7 @@
         scope.HasTriggeredPlayerReload = false;
         scope.StreamInfos = new Map();
         scope.StreamInfosByUrl = new Map();
+        scope.LastPostedAdBlockState = null;// Track last posted banner state to avoid redundant messages
         scope.GQLDeviceID = null;
         scope.ClientVersion = null;
         scope.ClientSession = null;
@@ -638,13 +639,20 @@
                 });
             }
         }
-        postMessage({
-            key: 'UpdateAdBlockBanner',
+        // Only post message if state changed to reduce unnecessary worker communication
+        const newState = {
             isMidroll: streamInfo.IsMidroll,
             hasAds: streamInfo.IsShowingAd,
             isStrippingAdSegments: streamInfo.IsStrippingAdSegments,
             numStrippedAdSegments: streamInfo.NumStrippedAdSegments
-        });
+        };
+        if (!LastPostedAdBlockState || JSON.stringify(newState) !== JSON.stringify(LastPostedAdBlockState)) {
+            postMessage({
+                key: 'UpdateAdBlockBanner',
+                ...newState
+            });
+            LastPostedAdBlockState = newState;
+        }
         return textStr;
     }
     function parseAttributes(str) {
