@@ -140,6 +140,7 @@
                 }
                 const newBlobStr = `
                     const pendingFetchRequests = new Map();
+                    const wasmWorkerCache = new Map();
                     ${stripAdSegments.toString()}
                     ${getStreamUrlForResolution.toString()}
                     ${processM3U8.toString()}
