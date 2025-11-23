@@ -55,6 +55,13 @@
         scope.IsAdStrippingEnabled = true;
         scope.AdSegmentCache = new Map();
         scope.AllSegmentsAreAdSegments = false;
+        // Pre-compiled regex patterns for performance
+        scope.RegexServerTimeV1 = /SERVER-TIME="([0-9.]+)"/;
+        scope.RegexServerTimeV2 = /#EXT-X-SESSION-DATA:DATA-ID="SERVER-TIME",VALUE="([^"]+)"/;
+        scope.RegexAdUrl = /(X-TV-TWITCH-AD-URL=")(?:[^"]*)(")/g;
+        scope.RegexAdTrackingUrl = /(X-TV-TWITCH-AD-CLICK-TRACKING-URL=")(?:[^"]*)(")/g;
+        scope.RegexStreamInf = /#EXT-X-STREAM-INF/;
+        scope.RegexPrefetch = /#EXT-X-TWITCH-PREFETCH:/;
     }
     let isActivelyStrippingAds = false;
     let localStorageHookFailed = false;
@@ -311,7 +318,7 @@
                                     StreamInfos.set(channelName, streamInfo);
                                     const lines = encodingsM3u8.replaceAll('\r', '').split('\n');
                                     for (let i = 0; i < lines.length - 1; i++) {
-                                        if (lines[i].startsWith('#EXT-X-STREAM-INF') && lines[i + 1].includes('.m3u8')) {
+                                        if (RegexStreamInf.test(lines[i]) && lines[i + 1].includes('.m3u8')) {
                                             const attributes = parseAttributes(lines[i]);
                                             const resolution = attributes['RESOLUTION'];
                                             if (resolution) {
@@ -331,7 +338,7 @@
                                     if (AlwaysReloadPlayerOnAd || (nonHevcResolutionList.length > 0 && streamInfo.ResolutionList.some((element) => element.Codecs.startsWith('hev') || element.Codecs.startsWith('hvc')) && !SkipPlayerReloadOnHevc)) {
                                         if (nonHevcResolutionList.length > 0) {
                                             for (let i = 0; i < lines.length - 1; i++) {
-                                                if (lines[i].startsWith('#EXT-X-STREAM-INF')) {
+                                                if (RegexStreamInf.test(lines[i])) {
                                                     const resSettings = parseAttributes(lines[i].substring(lines[i].indexOf(':') + 1));
                                                     const codecsKey = 'CODECS';
                                                     if (resSettings[codecsKey].startsWith('hev') || resSettings[codecsKey].startsWith('hvc')) {
@@ -377,11 +384,11 @@
     }
     function getServerTimeFromM3u8(encodingsM3u8) {
         if (V2API) {
-            const matches = encodingsM3u8.match(/#EXT-X-SESSION-DATA:DATA-ID="SERVER-TIME",VALUE="([^"]+)"/);
-            return matches.length > 1 ? matches[1] : null;
+            const matches = encodingsM3u8.match(RegexServerTimeV2);
+            return matches && matches.length > 1 ? matches[1] : null;
         }
-        const matches = encodingsM3u8.match('SERVER-TIME="([0-9.]+)"');
-        return matches.length > 1 ? matches[1] : null;
+        const matches = encodingsM3u8.match(RegexServerTimeV1);
+        return matches && matches.length > 1 ? matches[1] : null;
     }
     function replaceServerTimeInM3u8(encodingsM3u8, newServerTime) {
         if (V2API) {
@@ -397,8 +404,8 @@
             let line = lines[i];
             // Remove tracking urls which appear in the overlay UI
             line = line
-                .replaceAll(/(X-TV-TWITCH-AD-URL=")(?:[^"]*)(")/g, `$1${newAdUrl}$2`)
-                .replaceAll(/(X-TV-TWITCH-AD-CLICK-TRACKING-URL=")(?:[^"]*)(")/g, `$1${newAdUrl}$2`);
+                .replaceAll(RegexAdUrl, `$1${newAdUrl}$2`)
+                .replaceAll(RegexAdTrackingUrl, `$1${newAdUrl}$2`);
             if (i < lines.length - 1 && line.startsWith('#EXTINF') && (!line.includes(',live') || stripAllSegments || AllSegmentsAreAdSegments)) {
                 const segmentUrl = lines[i + 1];
                 if (!AdSegmentCache.has(segmentUrl)) {
@@ -414,7 +421,7 @@
         if (hasStrippedAdSegments) {
             for (let i = 0; i < lines.length; i++) {
                 // No low latency during ads (otherwise it's possible for the player to prefetch and display ad segments)
-                if (lines[i].startsWith('#EXT-X-TWITCH-PREFETCH:')) {
+                if (RegexPrefetch.test(lines[i])) {
                     lines[i] = '';
                 }
             }
@@ -437,7 +444,7 @@
         let closestResolutionUrl = null;
         let closestResolutionDifference = Infinity;
         for (let i = 0; i < encodingsLines.length - 1; i++) {
-            if (encodingsLines[i].startsWith('#EXT-X-STREAM-INF') && encodingsLines[i + 1].includes('.m3u8')) {
+            if (RegexStreamInf.test(encodingsLines[i]) && encodingsLines[i + 1].includes('.m3u8')) {
                 const attributes = parseAttributes(encodingsLines[i]);
                 const resolution = attributes['RESOLUTION'];
                 const frameRate = attributes['FRAME-RATE'];
