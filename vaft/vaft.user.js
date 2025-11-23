@@ -722,6 +722,8 @@
         });
     }
     let playerForMonitoringBuffering = null;
+    let cachedPlayerAndState = null;
+    let cachedPlayerAndStateExpireTime = 0;
     const playerBufferState = {
         position: 0,
         bufferedPosition: 0,
@@ -809,6 +811,12 @@
         }
     }
     function getPlayerAndState() {
+        // Return cached result if still valid
+        const now = Date.now();
+        if (cachedPlayerAndState && cachedPlayerAndStateExpireTime > now) {
+            return cachedPlayerAndState;
+        }
+
         function findReactNode(root, constraint) {
             if (root.stateNode && constraint(root.stateNode)) {
                 return root.stateNode;
@@ -844,10 +852,14 @@
         let player = findReactNode(reactRootNode, node => node.setPlayerActive && node.props && node.props.mediaPlayerInstance);
         player = player && player.props && player.props.mediaPlayerInstance ? player.props.mediaPlayerInstance : null;
         const playerState = findReactNode(reactRootNode, node => node.setSrc && node.setInitialPlaybackSettings);
-        return  {
+        const result = {
             player: player,
             state: playerState
         };
+        // Cache for 2 seconds (4 buffer monitor iterations at 500ms default)
+        cachedPlayerAndState = result;
+        cachedPlayerAndStateExpireTime = now + 2000;
+        return result;
     }
     function doTwitchPlayerTask(isPausePlay, isReload) {
         const playerAndState = getPlayerAndState();
