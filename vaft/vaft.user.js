@@ -68,6 +68,7 @@
     let isActivelyStrippingAds = false;
     let localStorageHookFailed = false;
     const twitchWorkers = [];
+    const wasmWorkerCache = new Map(); // Cache for WASM worker code
     const workerStringConflicts = [
         'twitch',
         'isVariantA'// TwitchNoSub
@@ -238,11 +239,17 @@
         });
     }
     function getWasmWorkerJs(twitchBlobUrl) {
+        // Cache the worker code to avoid re-fetching
+        if (wasmWorkerCache.has(twitchBlobUrl)) {
+            return wasmWorkerCache.get(twitchBlobUrl);
+        }
         const req = new XMLHttpRequest();
         req.open('GET', twitchBlobUrl, false);
         req.overrideMimeType("text/javascript");
         req.send();
-        return req.responseText;
+        const result = req.responseText;
+        wasmWorkerCache.set(twitchBlobUrl, result);
+        return result;
     }
     function hookWorkerFetch() {
         console.log('hookWorkerFetch (vaft)');
