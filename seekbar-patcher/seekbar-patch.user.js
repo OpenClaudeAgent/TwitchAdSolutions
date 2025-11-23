@@ -64,7 +64,7 @@
                 } catch (e) {}
             }
 
-            log(`[#${graphqlCallCount}] Request operations: ${operations.join(', ')}`);
+            // Track operations for debugging
             operations.forEach(op => requestedOperations.add(op));
 
             return originalFetch.apply(this, args)
