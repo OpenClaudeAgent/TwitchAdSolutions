@@ -61,8 +61,7 @@
         // Pre-compiled regex patterns for performance
         scope.RegexServerTimeV1 = /SERVER-TIME="([0-9.]+)"/;
         scope.RegexServerTimeV2 = /#EXT-X-SESSION-DATA:DATA-ID="SERVER-TIME",VALUE="([^"]+)"/;
-        scope.RegexAdUrl = /(X-TV-TWITCH-AD-URL=")(?:[^"]*)(")/g;
-        scope.RegexAdTrackingUrl = /(X-TV-TWITCH-AD-CLICK-TRACKING-URL=")(?:[^"]*)(")/g;
+        scope.RegexAdUrls = /(X-TV-TWITCH-AD-(?:URL|CLICK-TRACKING-URL)=")(?:[^"]*)(")/g; // Combined ad URL regex
         scope.RegexStreamInf = /#EXT-X-STREAM-INF/;
         scope.RegexPrefetch = /#EXT-X-TWITCH-PREFETCH:/;
     }
@@ -406,10 +405,8 @@
         const newAdUrl = 'https://twitch.tv';
         for (let i = 0; i < lines.length; i++) {
             let line = lines[i];
-            // Remove tracking urls which appear in the overlay UI
-            line = line
-                .replaceAll(RegexAdUrl, `$1${newAdUrl}$2`)
-                .replaceAll(RegexAdTrackingUrl, `$1${newAdUrl}$2`);
+            // Remove tracking urls which appear in the overlay UI (single replace with combined regex)
+            line = line.replaceAll(RegexAdUrls, `$1${newAdUrl}$2`);
 
             // No low latency during ads (will be set below if needed)
             if (RegexPrefetch.test(line)) {
