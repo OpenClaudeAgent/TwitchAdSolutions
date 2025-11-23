@@ -82,6 +82,7 @@
                         try {
                             // Get original data
                             const data = await originalJson();
+                            log(`[GraphQL Response] Type: ${Array.isArray(data) ? 'batch (' + data.length + ' items)' : 'single'}`);
 
                             // Check if this is a GraphQL response with data
                             if (data && typeof data === 'object') {
@@ -167,6 +168,12 @@
         }
 
         const operationName = responseItem?.extensions?.operationName;
+
+        // Debug: log VideoPlayerStatusOverlayChannel when found
+        if (operationName === 'VideoPlayerStatusOverlayChannel') {
+            logSuccess(`✓ Processing VideoPlayerStatusOverlayChannel response`);
+        }
+
         let modified = false;
 
         // CRITICAL: Patch VideoPlayer_VODSeekbar to always return valid video data
