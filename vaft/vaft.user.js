@@ -37,8 +37,8 @@
         scope.PlayerReloadMinimalRequestsTime = 1500;
         scope.PlayerReloadMinimalRequestsPlayerIndex = 0;//embed
         scope.HasTriggeredPlayerReload = false;
-        scope.StreamInfos = [];
-        scope.StreamInfosByUrl = [];
+        scope.StreamInfos = new Map();
+        scope.StreamInfosByUrl = new Map();
         scope.GQLDeviceID = null;
         scope.ClientVersion = null;
         scope.ClientSession = null;
@@ -285,13 +285,13 @@
                             if (response.status == 200) {
                                 const encodingsM3u8 = await response.text();
                                 const serverTime = getServerTimeFromM3u8(encodingsM3u8);
-                                let streamInfo = StreamInfos[channelName];
+                                let streamInfo = StreamInfos.get(channelName);
                                 if (streamInfo != null && streamInfo.EncodingsM3U8 != null && (await realFetch(streamInfo.EncodingsM3U8.match(/^https:.*\.m3u8$/m)[0])).status !== 200) {
                                     // The cached encodings are dead (the stream probably restarted)
                                     streamInfo = null;
                                 }
                                 if (streamInfo == null || streamInfo.EncodingsM3U8 == null) {
-                                    StreamInfos[channelName] = streamInfo = {
+                                    streamInfo = {
                                         ChannelName: channelName,
                                         IsShowingAd: false,
                                         LastPlayerReload: 0,
@@ -308,6 +308,7 @@
                                         IsStrippingAdSegments: false,
                                         NumStrippedAdSegments: 0
                                     };
+                                    StreamInfos.set(channelName, streamInfo);
                                     const lines = encodingsM3u8.replaceAll('\r', '').split('\n');
                                     for (let i = 0; i < lines.length - 1; i++) {
                                         if (lines[i].startsWith('#EXT-X-STREAM-INF') && lines[i + 1].includes('.m3u8')) {
@@ -323,7 +324,7 @@
                                                 streamInfo.Urls[lines[i + 1]] = resolutionInfo;
                                                 streamInfo.ResolutionList.push(resolutionInfo);
                                             }
-                                            StreamInfosByUrl[lines[i + 1]] = streamInfo;
+                                            StreamInfosByUrl.set(lines[i + 1], streamInfo);
                                         }
                                     }
                                     const nonHevcResolutionList = streamInfo.ResolutionList.filter((element) => element.Codecs.startsWith('avc') || element.Codecs.startsWith('av0'));
@@ -460,7 +461,7 @@
         return closestResolutionUrl;
     }
     async function processM3U8(url, textStr, realFetch) {
-        const streamInfo = StreamInfosByUrl[url];
+        const streamInfo = StreamInfosByUrl.get(url);
         if (!streamInfo) {
             return textStr;
         }
