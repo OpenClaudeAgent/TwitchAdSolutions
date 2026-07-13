@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         TwitchAdSolutions (vaft)
-// @namespace    https://github.com/pixeltris/TwitchAdSolutions
-// @version      32.0.0
+// @namespace    https://github.com/OpenClaudeAgent/TwitchAdSolutions
+// @version      32.1.0
 // @description  Multiple solutions for blocking Twitch ads (vaft)
-// @updateURL    https://github.com/pixeltris/TwitchAdSolutions/raw/master/vaft/vaft.user.js
-// @downloadURL  https://github.com/pixeltris/TwitchAdSolutions/raw/master/vaft/vaft.user.js
+// @updateURL    https://github.com/OpenClaudeAgent/TwitchAdSolutions/raw/codex/vaft-revival/vaft/vaft.user.js
+// @downloadURL  https://github.com/OpenClaudeAgent/TwitchAdSolutions/raw/codex/vaft-revival/vaft/vaft.user.js
 // @author       https://github.com/cleanlock/VideoAdBlockForTwitch#credits
 // @match        *://*.twitch.tv/*
 // @run-at       document-start
@@ -64,6 +64,16 @@
         scope.RegexAdUrls = /(X-TV-TWITCH-AD-(?:URL|CLICK-TRACKING-URL)=")(?:[^"]*)(")/g; // Combined ad URL regex
         scope.RegexStreamInf = /#EXT-X-STREAM-INF/;
         scope.RegexPrefetch = /#EXT-X-TWITCH-PREFETCH:/;
+        scope.DiagnosticsEnabled = false;
+    }
+    function diagnosticLog(event, details = {}) {
+        if (!DiagnosticsEnabled) {
+            return;
+        }
+        console.info('[VAFT]', event, details);
+        if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
+            postMessage({key: 'VaftDiagnostic', event, details});
+        }
     }
     let isActivelyStrippingAds = false;
     let localStorageHookFailed = false;
@@ -144,6 +154,7 @@
                     ${stripAdSegments.toString()}
                     ${getStreamUrlForResolution.toString()}
                     ${processM3U8.toString()}
+                    ${diagnosticLog.toString()}
                     ${hookWorkerFetch.toString()}
                     ${declareOptions.toString()}
                     ${getAccessToken.toString()}
@@ -154,6 +165,7 @@
                     ${replaceServerTimeInM3u8.toString()}
                     const workerString = getWasmWorkerJs('${twitchBlobUrl.replaceAll("'", "%27")}');
                     declareOptions(self);
+                    DiagnosticsEnabled = ${DiagnosticsEnabled};
                     GQLDeviceID = ${GQLDeviceID ? "'" + GQLDeviceID + "'" : null};
                     AuthorizationHeader = ${AuthorizationHeader ? "'" + AuthorizationHeader + "'" : undefined};
                     ClientIntegrityHeader = ${ClientIntegrityHeader ? "'" + ClientIntegrityHeader + "'" : null};
@@ -200,10 +212,12 @@
                         }
                     });
                     hookWorkerFetch();
+                    diagnosticLog('worker-ready', {source: 'twitch'});
                     eval(workerString);
                 `;
                 super(URL.createObjectURL(new Blob([newBlobStr])), options);
                 twitchWorkers.push(this);
+                diagnosticLog('worker-hooked', {source: twitchBlobUrl});
                 this.addEventListener('message', (e) => {
                     if (e.data.key == 'UpdateAdBlockBanner') {
                         updateAdblockBanner(e.data);
@@ -211,6 +225,8 @@
                         doTwitchPlayerTask(true, false);
                     } else if (e.data.key == 'ReloadPlayer') {
                         doTwitchPlayerTask(false, true);
+                    } else if (e.data.key == 'VaftDiagnostic') {
+                        diagnosticLog(e.data.event, e.data.details);
                     }
                 });
                 this.addEventListener('message', async event => {
@@ -490,6 +506,7 @@
             streamInfo.IsMidroll = textStr.includes('"MIDROLL"') || textStr.includes('"midroll"');
             if (!streamInfo.IsShowingAd) {
                 streamInfo.IsShowingAd = true;
+                diagnosticLog('ad-detected', {channel: streamInfo.ChannelName, midroll: streamInfo.IsMidroll});
                 postMessage({
                     key: 'UpdateAdBlockBanner',
                     isMidroll: streamInfo.IsMidroll,
@@ -609,6 +626,7 @@
                 textStr = backupM3u8;
                 if (streamInfo.ActiveBackupPlayerType != backupPlayerType) {
                     streamInfo.ActiveBackupPlayerType = backupPlayerType;
+                    diagnosticLog('backup-selected', {channel: streamInfo.ChannelName, playerType: backupPlayerType});
                     console.log(`Blocking${(streamInfo.IsMidroll ? ' midroll ' : ' ')}ads (${backupPlayerType})`);
                 }
             }
@@ -618,6 +636,7 @@
                 textStr = stripAdSegments(textStr, stripHevc, streamInfo);
             }
         } else if (streamInfo.IsShowingAd) {
+            diagnosticLog('ad-finished', {channel: streamInfo.ChannelName, reload: streamInfo.IsUsingModifiedM3U8 || ReloadPlayerAfterAd});
             console.log('Finished blocking ads');
             streamInfo.IsShowingAd = false;
             streamInfo.IsStrippingAdSegments = false;
@@ -904,6 +923,7 @@
                 }
             } catch {}
             console.log('Reloading Twitch player');
+            diagnosticLog('player-reload', {});
             playerState.setSrc({ isNewMediaPlayerInstance: true, refreshAccessToken: true });
             postTwitchWorkerMessage('TriggeredPlayerReload');
             player.play();
@@ -1108,6 +1128,10 @@
         }
     }
     declareOptions(window);
+    try {
+        DiagnosticsEnabled = localStorage.getItem('vaft:debug') === '1';
+    } catch {}
+    diagnosticLog('startup', {version: '32.1.0'});
     hookWindowWorker();
     hookFetch();
     if (PlayerBufferingFix) {

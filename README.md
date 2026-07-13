@@ -33,6 +33,20 @@ Alternatively:
   - If it fails to get a clean stream it removes ad segments (no playback until ad-free stream is found)
   - Not recommended, `vaft` is a better script
 
+## VAFT development build
+
+The maintained development build is available as a [userscript](https://github.com/OpenClaudeAgent/TwitchAdSolutions/raw/codex/vaft-revival/vaft/vaft.user.js).
+
+To enable concise diagnostics while testing, run this in the Twitch tab's developer console before reloading:
+
+```js
+localStorage.setItem('vaft:debug', '1');
+```
+
+VAFT will then emit events prefixed with `[VAFT]` for startup, worker injection,
+ad detection, fallback selection, ad completion, and player reload. Disable them
+with `localStorage.removeItem('vaft:debug')`.
+
 ## Applying a script (uBlock Origin)
 
 - Navigate to the uBlock Origin Dashboard (the extension options)
