@@ -23,5 +23,11 @@ test('vaft identifies the maintained fork in its metadata', async () => {
     const source = await readFile(scriptUrl, 'utf8');
 
     assert.match(source, /@namespace\s+https:\/\/github\.com\/OpenClaudeAgent\/TwitchAdSolutions/);
-    assert.match(source, /@version\s+32\.1\.0/);
+    assert.match(source, /@version\s+32\.2\.0/);
+});
+
+test('vaft exposes an observable DOM marker when it is injected', async () => {
+    const source = await readFile(scriptUrl, 'utf8');
+
+    assert.match(source, /document\.documentElement\?\.setAttribute\('data-vaft-version', '32\.2\.0'\)/);
 });

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         TwitchAdSolutions (vaft)
 // @namespace    https://github.com/OpenClaudeAgent/TwitchAdSolutions
-// @version      32.1.0
+// @version      32.2.0
 // @description  Multiple solutions for blocking Twitch ads (vaft)
 // @updateURL    https://github.com/OpenClaudeAgent/TwitchAdSolutions/raw/codex/vaft-revival/vaft/vaft.user.js
 // @downloadURL  https://github.com/OpenClaudeAgent/TwitchAdSolutions/raw/codex/vaft-revival/vaft/vaft.user.js
@@ -13,6 +13,7 @@
 // ==/UserScript==
 (function() {
     'use strict';
+    document.documentElement?.setAttribute('data-vaft-version', '32.2.0');
     const ourTwitchAdSolutionsVersion = 19;// Used to prevent conflicts with outdated versions of the scripts
     if (typeof window.twitchAdSolutionsVersion !== 'undefined' && window.twitchAdSolutionsVersion >= ourTwitchAdSolutionsVersion) {
         console.log("skipping vaft as there's another script active. ourVersion:" + ourTwitchAdSolutionsVersion + " activeVersion:" + window.twitchAdSolutionsVersion);
@@ -1131,7 +1132,7 @@
     try {
         DiagnosticsEnabled = localStorage.getItem('vaft:debug') === '1';
     } catch {}
-    diagnosticLog('startup', {version: '32.1.0'});
+    diagnosticLog('startup', {version: '32.2.0'});
     hookWindowWorker();
     hookFetch();
     if (PlayerBufferingFix) {
